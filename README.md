@@ -1,15 +1,29 @@
 # Spoti para catastrales
 
-Cliente liviano de Spotify para el escritorio, con interfaz propia y toques de
-geomática. Es una versión modificada de
-[Spotifast](https://github.com/crmne/spotifast) 0.19.0, de Carmine Paolino
-(licencia MIT). No es una aplicación oficial de Spotify.
+> **Esta es una variación para catastrales de
+> [Spotifast](https://github.com/crmne/spotifast), el cliente de Spotify de
+> [Carmine Paolino](https://github.com/crmne).** La base de la aplicación es suya;
+> aquí se cambió la interfaz para la gente de catastro, geodesia y geomática.
 
-**Qué cambia frente al original**
+| Proyecto original | |
+| --- | --- |
+| Repositorio | https://github.com/crmne/spotifast |
+| Página | https://spotifast.rocks |
+| Descargas del original | https://spotifast.rocks/download/ |
+| Primeros pasos | https://spotifast.rocks/getting-started/ |
+| Versión de partida | [0.19.0](https://github.com/crmne/spotifast/releases/tag/v0.19.0) |
+| Licencia | [MIT](LICENSE), © 2026 Carmine Paolino |
+
+Si busca el Spotifast normal, con instaladores y soporte, vaya al original. Los
+problemas de esta variación se reportan en este repositorio, no en el de Carmine.
+Este proyecto no está afiliado a Spotify ni al autor de Spotifast.
+
+**Qué tiene de catastral y qué cambia frente al original**
 
 - Terreno en 3D del lugar donde está el equipo, con curvas de nivel, detrás de
   toda la ventana. La luz y los colores siguen la hora del día.
 - Tablero de inicio con vinilo, láminas de vidrio y menú angosto.
+- Coordenadas y altura del sitio en el tablero de inicio.
 - Geoide asistente, con modo DJ.
 - Mascota con emociones que reacciona a la música y duerme de noche.
 - Letra de la canción en grande, en la columna derecha.
@@ -38,7 +52,9 @@ esta interfaz: conviene dejarla apagada en Ajustes.
 
 ---
 
-Lo que sigue es el README original de Spotifast.
+Lo que sigue es el README original de
+[Spotifast](https://github.com/crmne/spotifast). Sus descargas e instaladores son
+del proyecto original, no de esta variación.
 
 <p align="center">
   <img src="docs/assets/images/logo.svg" alt="Spotifast logo" width="88" height="88">
