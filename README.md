@@ -1,4 +1,4 @@
-# Spoti para catastrales
+# Spotify para catastrales
 
 > **Esta es una variación para catastrales de
 > [Spotifast](https://github.com/crmne/spotifast), el cliente de Spotify de
