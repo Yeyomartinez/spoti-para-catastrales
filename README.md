@@ -1,3 +1,45 @@
+# Spoti para catastrales
+
+Cliente liviano de Spotify para el escritorio, con interfaz propia y toques de
+geomática. Es una versión modificada de
+[Spotifast](https://github.com/crmne/spotifast) 0.19.0, de Carmine Paolino
+(licencia MIT). No es una aplicación oficial de Spotify.
+
+**Qué cambia frente al original**
+
+- Terreno en 3D del lugar donde está el equipo, con curvas de nivel, detrás de
+  toda la ventana. La luz y los colores siguen la hora del día.
+- Tablero de inicio con vinilo, láminas de vidrio y menú angosto.
+- Geoide asistente, con modo DJ.
+- Mascota con emociones que reacciona a la música y duerme de noche.
+- Letra de la canción en grande, en la columna derecha.
+
+**Qué necesita**
+
+- Spotify Premium y un Client ID propio de Spotify, como el Spotifast original.
+- Windows para el terreno: la ubicación se le pide a Windows. En otros sistemas
+  la aplicación no muestra el relieve.
+
+La ubicación exacta no sale del equipo. Para traer el relieve se descargan de
+Terrain Tiles (AWS Open Data) los mosaicos de elevación de la zona.
+
+**Compilar**
+
+```
+cargo build --release --no-default-features --features soloist-native-audio
+```
+
+El ejecutable queda en `target/release/spotifast.exe`. El tema de colores está en
+`contrib/inge/inge.json`. Lo propio está en `src/ui/`: `inge.rs`, `bicho.rs`,
+`cielo.rs`, `lugar.rs`, `mundo.rs` y `vidrio.rs`.
+
+La actualización automática trae la versión original de Spotifast y reemplaza
+esta interfaz: conviene dejarla apagada en Ajustes.
+
+---
+
+Lo que sigue es el README original de Spotifast.
+
 <p align="center">
   <img src="docs/assets/images/logo.svg" alt="Spotifast logo" width="88" height="88">
 </p>

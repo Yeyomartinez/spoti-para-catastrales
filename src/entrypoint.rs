@@ -973,6 +973,8 @@ fn native_options(
         viewport,
         persist_window,
         persistence_path,
+        // El terreno en 3D del fondo necesita saber qué queda delante.
+        depth_buffer: 24,
         ..Default::default()
     }
 }

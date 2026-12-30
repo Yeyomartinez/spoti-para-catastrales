@@ -475,6 +475,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                 &gettext(locale, "What do you want to play?"),
                 search_width,
             );
+            super::mundo::marca(super::mundo::Sitio::Buscar, response.rect);
             // Clear empties the field and hands it focus in the same frame.
             // Neither should leave the page: only typing a query does.
             let cleared = app.search.query.is_empty() && !before.is_empty();
@@ -684,23 +685,6 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                     .clicked()
                 {
                     app.actions.push(Action::ToggleWinampMilkdrop);
-                }
-                if shows(Yielding::Friends)
-                    && theme::icon_button(
-                        ui,
-                        Icon::Users,
-                        ICON_BUTTON_ICON,
-                        if app.show_friends_panel {
-                            palette.accent
-                        } else {
-                            palette.secondary
-                        },
-                        palette.text,
-                        &gettext(locale, "Listening activity"),
-                    )
-                    .clicked()
-                {
-                    app.actions.push(Action::ToggleFriendsPanel);
                 }
                 // A quiet spinner once the app has been at something in the
                 // background for a while, long enough that fast requests

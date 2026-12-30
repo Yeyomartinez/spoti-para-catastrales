@@ -372,11 +372,7 @@ pub fn side_panel(app: &mut App, ui: &mut egui::Ui) {
         .default_size(app.settings.lyrics_width)
         .size_range(fit.range.clone())
         .show_separator_line(false)
-        .frame(
-            Frame::new()
-                .fill(palette.panel)
-                .inner_margin(Margin::symmetric(12, 12)),
-        );
+        .frame(super::inge::marco_lateral());
     let response = panel.show(ui, |ui| {
         let window_controls = super::window_controls_reservation(
             ui.ctx(),
@@ -385,6 +381,7 @@ pub fn side_panel(app: &mut App, ui: &mut egui::Ui) {
             ui.available_width(),
         );
         ui.add_space(window_controls.lyrics_top);
+        super::inge::cara_lateral(ui);
         ui.horizontal(|ui| {
             ui.add_space(4.0);
             theme::text(
@@ -666,12 +663,51 @@ fn contents(app: &mut App, ui: &mut egui::Ui) {
     app.lyrics_line_shown = Some(position);
 }
 
+/// La letra sobre una lámina de vidrio, en la columna derecha del inicio.
+pub fn tarjeta(app: &mut App, ui: &mut egui::Ui, rect: Rect) {
+    super::vidrio::lamina(ui.painter(), rect, 26.0, super::vidrio::OSCURO, super::vidrio::BORROSO);
+    super::mundo::marca(super::mundo::Sitio::LetraCaja, rect);
+    let mut dentro = ui.new_child(UiBuilder::new().max_rect(rect.shrink2(vec2(26.0, 18.0))));
+    let ui = &mut dentro;
+    ui.horizontal(|ui| {
+        theme::text(ui, "LETRA", theme::semibold(11.0), Color32::WHITE);
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            let blanco = Color32::WHITE;
+            if theme::icon_button(ui, Icon::X, 18.0, blanco, blanco, "Cerrar").clicked() {
+                app.actions.push(Action::ToggleLyricsPanel);
+            }
+            if theme::icon_button(ui, Icon::Expand, 18.0, blanco, blanco, "Pantalla completa").clicked() {
+                app.actions.push(Action::SetLyricsFullscreen(true));
+            }
+            if matches!(&app.lyrics, Loadable::Loaded(Some(_)))
+                && !app.lyrics_following
+                && theme::pill_button(ui, &theme::Palette::dark(), "Seguir", false).clicked()
+            {
+                app.actions.push(Action::FollowLyrics);
+            }
+        });
+    });
+    ui.add_space(6.0);
+    fullscreen_contents(app, ui, (rect.width() * 0.052).clamp(20.0, 30.0));
+}
+
 pub fn fullscreen(app: &mut App, ui: &mut egui::Ui) {
     egui::CentralPanel::default()
-        .frame(Frame::new().fill(theme::Palette::dark().window))
+        .frame(Frame::new())
         .show(ui, |ui| {
-            let rect = ui.max_rect();
-            background(app, ui, rect);
+            let todo = ui.max_rect();
+            // Abajo queda la píldora.
+            let rect = todo.with_max_y(todo.bottom() - super::inge::PILL_HEIGHT - 28.0);
+            if cfg!(feature = "milkdrop") && app.milkdrop_behind_lyrics() {
+                background(app, ui, todo);
+            } else {
+                let cara = Rect::from_min_max(
+                    rect.min + vec2(16.0, theme::titlebar_inset(ui.ctx()) + 10.0),
+                    rect.max - vec2(16.0, 0.0),
+                );
+                super::vidrio::lamina(ui.painter(), cara, 30.0, super::vidrio::OSCURO, super::vidrio::BORROSO);
+                super::mundo::marca(super::mundo::Sitio::LetraCaja, cara);
+            }
             // The empty space is the backdrop's switch, as the player bar's
             // is its visualizer's. Everything drawn after this takes its own
             // clicks, and a drag is no click.
@@ -697,7 +733,8 @@ pub fn fullscreen(app: &mut App, ui: &mut egui::Ui) {
             content.add_space(20.0);
             track_heading(app, &mut content);
             content.add_space(16.0);
-            fullscreen_contents(app, &mut content);
+            let tam = letra_grande(&content);
+            fullscreen_contents(app, &mut content, tam);
         });
 }
 
@@ -769,7 +806,8 @@ fn with_cover(app: &mut App, ui: &mut egui::Ui, rect: Rect, top: f32) {
                 pos2(lyrics_x + lyrics_width, below.bottom()),
             );
             let mut content = ui.new_child(UiBuilder::new().max_rect(lyrics));
-            fullscreen_contents(app, &mut content);
+            let tam = letra_grande(&content);
+            fullscreen_contents(app, &mut content, tam);
         } else {
             // The cover and the lyrics are one group, centred in the window.
             let side = (below.width() * 0.38)
@@ -787,7 +825,8 @@ fn with_cover(app: &mut App, ui: &mut egui::Ui, rect: Rect, top: f32) {
                 pos2(column.right() + gap + lyrics_width, below.bottom()),
             );
             let mut content = ui.new_child(UiBuilder::new().max_rect(lyrics));
-            fullscreen_contents(app, &mut content);
+            let tam = letra_grande(&content);
+            fullscreen_contents(app, &mut content, tam);
         }
     } else {
         let span = Rect::from_min_max(
@@ -1286,7 +1325,11 @@ fn track_heading(app: &mut App, ui: &mut egui::Ui) {
     }
 }
 
-fn fullscreen_contents(app: &mut App, ui: &mut egui::Ui) {
+fn letra_grande(ui: &egui::Ui) -> f32 {
+    (ui.available_width() * 0.046).clamp(28.0, 42.0)
+}
+
+fn fullscreen_contents(app: &mut App, ui: &mut egui::Ui, size: f32) {
     let palette = theme::Palette::dark();
     let Some(now) = app.now_playing() else {
         widgets::empty_state(
@@ -1351,7 +1394,9 @@ fn fullscreen_contents(app: &mut App, ui: &mut egui::Ui) {
         .iter()
         .any(|action| matches!(action, Action::FollowLyrics))
     {
-        app.actions.push(Action::LyricsLineShown(position));
+        if app.lyrics_fullscreen.is_some() {
+            app.actions.push(Action::LyricsLineShown(position));
+        }
     }
     let viewport = ui.available_rect_before_wrap();
     let manual_scroll = ui.rect_contains_pointer(viewport)
@@ -1361,10 +1406,11 @@ fn fullscreen_contents(app: &mut App, ui: &mut egui::Ui) {
         });
     let following = app.lyrics_following && !manual_scroll;
     let follow = following && app.lyrics_line_shown != Some(position);
+    if app.lyrics_fullscreen.is_none() {
+        app.lyrics_line_shown = Some(position);
+    }
     let animation = crate::motion::scroll(ui.ctx(), 0.45);
-    let size = (ui.available_width() * 0.046).clamp(28.0, 42.0);
-    // The line being sung takes the theme's accent, though the view is
-    // always dark, and grows; each line wraps
+    // The line being sung goes white and grows; each line wraps
     // for its full size all along, so growing can't rewrap its words.
     // A line takes 300 ms to light up or fade.
     // A moving picture asks more of the quiet lines than a still one.
@@ -1373,7 +1419,7 @@ fn fullscreen_contents(app: &mut App, ui: &mut egui::Ui) {
         .gamma_multiply(if app.milkdrop_behind_lyrics() {
             0.62
         } else {
-            0.42
+            0.62
         });
     ui.spacing_mut().scroll.fade.strength = 0.0;
     let mut sung_in_view = false;
@@ -1411,7 +1457,7 @@ fn fullscreen_contents(app: &mut App, ui: &mut egui::Ui) {
                     crate::motion::seconds(ui.ctx(), 0.3),
                 );
                 let color = if lyrics.synced {
-                    blend(quiet, app.palette.accent, lit)
+                    blend(quiet, Color32::WHITE, lit)
                 } else {
                     palette.text
                 };
@@ -1457,7 +1503,10 @@ fn fullscreen_contents(app: &mut App, ui: &mut egui::Ui) {
                     .clamp(0.0, 1.0);
                 let response = ui
                     .scope(|ui| {
-                        ui.multiply_opacity(edge * edge * (3.0 - 2.0 * edge));
+                        // Lo que está lejos del verso que suena se va apagando.
+                        let lejos = active.map_or(1, |a| a.abs_diff(index)).min(6) as f32;
+                        let cerca = if lyrics.synced { 1.0 - 0.07 * (lejos - 1.0).max(0.0) } else { 1.0 };
+                        ui.multiply_opacity(cerca * edge * edge * (3.0 - 2.0 * edge));
                         ui.add(egui::Label::new(galley).sense(sense))
                     })
                     .inner;
@@ -1466,6 +1515,9 @@ fn fullscreen_contents(app: &mut App, ui: &mut egui::Ui) {
                     sung_center = Some(rect.center().y);
                     sung_height = rect.height();
                     sung_in_view = ui.clip_rect().intersects(rect);
+                    if sung_in_view {
+                        super::mundo::marca(super::mundo::Sitio::Verso, rect);
+                    }
                 }
                 last_bottom = rect.bottom();
                 if lyrics.synced

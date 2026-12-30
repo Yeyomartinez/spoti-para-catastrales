@@ -3,11 +3,16 @@
 use std::sync::Arc;
 
 pub mod artist;
+mod bicho;
+mod cielo;
 pub mod collection;
 pub(crate) mod devices;
 mod dialogs;
 pub(crate) mod friends;
 pub mod home;
+mod inge;
+mod lugar;
+mod mundo;
 mod keys;
 pub mod library;
 mod line;
@@ -27,6 +32,7 @@ pub mod skin_cards;
 mod soloist;
 pub mod topbar;
 mod update;
+mod vidrio;
 pub mod widgets;
 pub mod winamp;
 
@@ -97,17 +103,38 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
             ),
         );
     }
-    player_bar::show(app, ui);
-    if app.lyrics_fullscreen.is_some() {
+    // El acento sigue la portada, apagado para que no canse.
+    let acento = inge::accent(app);
+    app.palette.accent = acento;
+    app.palette.accent_hover = blend(acento, Color32::WHITE, 0.2);
+    // Sobre el vidrio claro, los grises van más claros.
+    app.palette.text = Color32::WHITE;
+    app.palette.secondary = Color32::from_rgb(0xf2, 0xec, 0xe2);
+    app.palette.dim = Color32::from_rgb(0xec, 0xe5, 0xd9);
+    let en_letra = app.lyrics_fullscreen.is_some();
+    mundo::limpiar();
+    // El cielo y el terreno van detrás de todos los paneles.
+    cielo::fondo(ui, lugar::actual(ctx, &app.dirs.config));
+    let capa = ui.layer_id();
+    let desde = vidrio::marca(ctx, capa);
+    // Lo que va pintado sobre el terreno también es vidrio; los menús y los
+    // diálogos, que van encima de otras letras, siguen opacos.
+    let opaca = app.palette;
+    app.palette.surface = Color32::from_rgba_unmultiplied(0x16, 0x1a, 0x20, 78);
+    app.palette.surface_hover = Color32::from_white_alpha(58);
+    app.palette.surface_active = Color32::from_white_alpha(76);
+    if en_letra {
         lyrics::fullscreen(app, ui);
     } else {
+        inge::riel(app, ui);
         if app.settings.sidebar_visible {
             sidebar::show(app, ui);
         }
         if app.show_queue_panel {
             queue::side_panel(app, ui);
         }
-        if app.show_lyrics_panel {
+        // En el inicio la letra sale sobre la columna de la derecha.
+        if app.show_lyrics_panel && app.page() != &Page::Home {
             lyrics::side_panel(app, ui);
         }
         if app.show_friends_panel {
@@ -115,6 +142,11 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
         }
         central(app, ui);
     }
+    app.palette = opaca;
+    vidrio::sombrear(ctx, capa, desde);
+    player_bar::pill(app, ctx);
+    inge::asistente(app, ctx);
+    bicho::mostrar(app, ctx);
     keep_room_for_panels(app, ctx);
     // The same overlays the immersive branch draws. Both call this one
     // function, so neither can be missing an overlay the other has.
@@ -177,9 +209,12 @@ fn keep_room_for_panels(app: &App, ctx: &Context) {
         && app.user.is_some()
         && app.soloist_view() == crate::app::SoloistView::App;
     let width = main_min_width(
-        topbar::least_width(ctx),
+        topbar::least_width(ctx) + if app.lyrics_fullscreen.is_some() { 0.0 } else { inge::RAIL_WIDTH },
         panels && app.settings.sidebar_visible,
-        panels && (app.show_queue_panel || app.show_lyrics_panel || app.show_friends_panel),
+        panels
+            && (app.show_queue_panel
+                || (app.show_lyrics_panel && app.page() != &Page::Home)
+                || app.show_friends_panel),
         ctx.input(|input| input.viewport().monitor_size.map(|size| size.x)),
     )
     .round();
@@ -343,32 +378,12 @@ fn page_tint(app: &mut App) -> Option<Color32> {
 }
 
 fn central(app: &mut App, ui: &mut egui::Ui) {
-    let palette = app.palette;
-    let tint = page_tint(app);
     egui::CentralPanel::default()
-        .frame(Frame::new().fill(palette.window))
+        .frame(Frame::new())
         .show(ui, |ui| {
-            let rect = ui.max_rect();
             let page = app.page().clone();
-            let overview = matches!(
-                page,
-                Page::Home | Page::Search | Page::Settings | Page::Queue
-            );
-            // The wash belongs to the page's hero, so it scrolls away with
-            // it. The page's offset is known once it has been laid out, so
-            // the previous frame's serves.
-            let scrolled_id = Id::unique(("page-scrolled", page.encode()));
-            let scrolled = ui
-                .ctx()
-                .data(|data| data.get_temp::<f32>(scrolled_id))
-                .unwrap_or(0.0);
-            let countdown = matches!(&page, Page::Album(id)
-                if app.album_pages.get(id).is_some_and(|page| page.prerelease.is_some()));
-            // Countdown pages own their hero gradient. The generic artwork wash
-            // otherwise leaves an unrelated color band behind the search bar.
-            if !countdown && let Some((top, bottom)) = header_wash(&palette, overview, tint) {
-                widgets::paint_vertical_gradient(ui, header_rect(rect, scrolled), top, bottom);
-            }
+            ui.visuals_mut().weak_text_color = Some(app.palette.dim);
+            ui.visuals_mut().widgets.noninteractive.fg_stroke.color = app.palette.secondary;
             ui.spacing_mut().item_spacing = vec2(8.0, 6.0);
             // egui fades a scrolled page's edge into the panel's plain
             // colour, which shows as a pale band over a cover's tint; the
@@ -386,6 +401,22 @@ fn central(app: &mut App, ui: &mut egui::Ui) {
                     slow_banner(app, ui);
                 }
             }
+            // Todo lo que no es el inicio va sobre una sola lámina.
+            let en_inicio = page == Page::Home;
+            let cara = if en_inicio {
+                ui.available_rect_before_wrap()
+            } else {
+                let libre = ui.available_rect_before_wrap();
+                let cara = Rect::from_min_max(
+                    libre.min + vec2(10.0, 4.0),
+                    libre.max - vec2(14.0, inge::PILL_HEIGHT + 28.0),
+                );
+                mundo::marca(mundo::Sitio::Pagina, cara);
+                vidrio::lamina(ui.painter(), cara, 26.0, vidrio::OSCURO, vidrio::BORROSO);
+                cara.shrink2(vec2(0.0, 10.0))
+            };
+            let mut dentro = ui.new_child(egui::UiBuilder::new().max_rect(cara));
+            let ui = &mut dentro;
             let page_key = page.encode();
             let mut area = egui::ScrollArea::vertical().auto_shrink([false, false]);
             if let Some((_, offset)) = app.restore_scroll.take().filter(|(at, _)| *at == page_key) {
@@ -402,7 +433,7 @@ fn central(app: &mut App, ui: &mut egui::Ui) {
                             left: widgets::PAGE_PADDING as i8,
                             right: widgets::PAGE_PADDING as i8,
                             top: 4,
-                            bottom: 48,
+                            bottom: if en_inicio { 120 } else { 16 },
                         })
                         .show(ui, |ui| {
                             ui.set_min_width(ui.available_width());
@@ -430,15 +461,13 @@ fn central(app: &mut App, ui: &mut egui::Ui) {
                     }
                 },
             );
+            ui.ctx().data_mut(|data| {
+                data.insert_temp(
+                    Id::unique(("page-scrolled", &page_key)),
+                    scroll.state.clamped_offset().y,
+                );
+            });
             app.page_scroll = Some((page_key, scroll.state.clamped_offset().y));
-            ui.ctx()
-                .data_mut(|data| data.insert_temp(scrolled_id, scroll.state.clamped_offset().y));
-            header_shadow(
-                ui,
-                scroll.inner_rect,
-                scroll.state.clamped_offset().y,
-                palette.dark,
-            );
         });
 }
 
@@ -619,24 +648,6 @@ fn header_rect(panel: Rect, scrolled: f32) -> Rect {
         panel.min - vec2(0.0, scrolled.max(0.0)),
         vec2(panel.width(), 340.0),
     )
-}
-
-/// The shadow the header casts on a page scrolled under it, deepening over
-/// the first few points of scrolling. Dark in both themes, lighter over a
-/// light page.
-fn header_shadow(ui: &egui::Ui, page: Rect, scrolled: f32, dark: bool) {
-    let depth = (scrolled / 24.0).clamp(0.0, 1.0);
-    if depth <= 0.0 {
-        return;
-    }
-    let strength = if dark { 110.0 } else { 36.0 };
-    let rect = Rect::from_min_size(page.min, vec2(page.width(), 14.0));
-    widgets::paint_vertical_gradient(
-        ui,
-        rect,
-        egui::Color32::from_black_alpha((strength * depth) as u8),
-        egui::Color32::TRANSPARENT,
-    );
 }
 
 /// Without a native title bar, the top of every panel drags the window, not
@@ -989,41 +1000,5 @@ mod tests {
             panel.min,
             "no overscroll bounce"
         );
-    }
-
-    /// The header casts a shadow only on a page scrolled under it, and it
-    /// is black in both themes, never the page's own colour.
-    #[test]
-    fn the_header_shadow_appears_once_the_page_scrolls() {
-        let ctx = egui::Context::default();
-        let page = Rect::from_min_size(egui::pos2(0.0, 80.0), vec2(800.0, 600.0));
-        let shadows = |scrolled: f32, dark: bool| {
-            let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-                header_shadow(ui, page, scrolled, dark);
-            });
-            output.textures_delta.clear();
-            output
-                .shapes
-                .iter()
-                .filter_map(|shape| match &shape.shape {
-                    egui::Shape::Mesh(mesh) => Some(mesh.vertices.clone()),
-                    _ => None,
-                })
-                .flatten()
-                .collect::<Vec<_>>()
-        };
-        assert!(
-            shadows(0.0, true).is_empty(),
-            "nothing at the top of the page"
-        );
-        for dark in [true, false] {
-            let vertices = shadows(40.0, dark);
-            let top = vertices
-                .iter()
-                .find(|vertex| vertex.pos.y == page.top())
-                .expect("a shadow along the page's top edge");
-            assert!(top.color.a() > 0);
-            assert_eq!((top.color.r(), top.color.g(), top.color.b()), (0, 0, 0));
-        }
     }
 }

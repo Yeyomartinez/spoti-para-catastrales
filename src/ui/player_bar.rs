@@ -122,6 +122,67 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
         });
 }
 
+/// La píldora flotante: los mismos controles de la barra, en pequeño.
+pub fn pill(app: &mut App, ctx: &egui::Context) {
+    let palette = app.palette;
+    let now = app.now_playing();
+    let ancho = (ctx.content_rect().width() - super::inge::RAIL_WIDTH - 126.0).clamp(560.0, 740.0);
+    egui::Area::new(egui::Id::unique("inge-pildora"))
+        .anchor(egui::Align2::CENTER_BOTTOM, vec2(-20.0, -14.0))
+        .order(egui::Order::Middle)
+        .show(ctx, |ui| {
+            let (rect, _) = ui.allocate_exact_size(
+                vec2(ancho, super::inge::PILL_HEIGHT),
+                Sense::click_and_drag(),
+            );
+            let t = ui.input(|i| i.time);
+            let rect = rect.translate(super::mundo::hundido(super::mundo::Sitio::Pildora, t));
+            super::mundo::marca(super::mundo::Sitio::Pildora, rect);
+            let desde = super::vidrio::marca(ui.ctx(), ui.layer_id());
+            // Otra foto, para que se vea a través lo que ya se dibujó debajo.
+            super::vidrio::copiar(ui.painter(), ctx.content_rect());
+            super::vidrio::lamina(ui.painter(), rect, 42.0, super::vidrio::OSCURO, 1.2);
+            let cy = rect.center().y;
+            let tapa = Rect::from_center_size(pos2(rect.left() + 42.0, cy), vec2(52.0, 52.0));
+            let url = now
+                .as_ref()
+                .and_then(|now| now.art_small.clone().or_else(|| now.art_url.clone()));
+            super::widgets::paint_cover(ui, &palette, url.as_deref(), tapa, 26.0, Icon::Music, None);
+            let inicio = ui.interact(tapa, egui::Id::unique("inge-pildora-tapa"), Sense::click());
+            let titulo = now.as_ref().map_or_else(
+                || "Inicio".to_owned(),
+                |now| format!("{} · {}", now.title, now.subtitle),
+            );
+            if inicio.on_hover_text(titulo).clicked() {
+                app.actions.push(Action::Open(Page::Home));
+            }
+            let derecha = 236.0;
+            let centro = Rect::from_min_max(
+                pos2(tapa.right() + 6.0, rect.top()),
+                pos2(rect.right() - derecha - 12.0, rect.bottom()),
+            );
+            transport(app, ui, now.as_ref(), centro);
+            let banda = Rect::from_min_size(
+                pos2(rect.right() - derecha - 14.0, cy - 15.0),
+                vec2(derecha, 30.0),
+            );
+            let mut lado = ui.new_child(
+                UiBuilder::new()
+                    .max_rect(banda)
+                    .layout(Layout::right_to_left(Align::Center)),
+            );
+            let transport_right = centro.center().x + transport_width() / 2.0;
+            extras(app, &mut lado, now.as_ref(), transport_right);
+            super::vidrio::sombrear(ui.ctx(), ui.layer_id(), desde);
+        });
+    // Cuadros seguidos solo mientras suena; en pausa, unos pocos por segundo.
+    if now.is_some_and(|now| now.playing) {
+        theme::visualiser_frame(ctx, app.visualiser_fps());
+    } else if ctx.input(|input| input.viewport().focused.unwrap_or(true)) {
+        ctx.request_repaint_after(std::time::Duration::from_millis(80));
+    }
+}
+
 /// Draws the chosen spectrum or waveform of the song playing on this
 /// computer across `rect`, in colours drawn from the cover. It reads the
 /// same post-equalizer, pre-volume sound as the mini player's visualizer,
@@ -916,10 +977,12 @@ fn transport(app: &mut App, ui: &mut egui::Ui, now: Option<&NowPlaying>, region:
     }
 
     let id = transport_id(ui, "next");
+    let siguiente = slot(widths[3]);
+    super::mundo::marca(super::mundo::Sitio::Siguiente, siguiente);
     if theme::icon_button_in_cell(
         ui,
         id,
-        slot(widths[3]),
+        siguiente,
         Icon::SkipForwardFilled,
         18.0,
         dim,
@@ -992,6 +1055,7 @@ fn transport(app: &mut App, ui: &mut egui::Ui, now: Option<&NowPlaying>, region:
     );
     let slider_rect =
         Rect::from_center_size(pos2(region.center().x, row_cy), vec2(slider_width, 16.0));
+    super::mundo::marca(super::mundo::Sitio::Barra, slider_rect);
     // The slider fills its rectangle, as it did in a child Ui of its own;
     // the id that child took stays taken, so the bar's later ids keep.
     ui.skip_ahead_auto_ids(1);

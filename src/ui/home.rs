@@ -39,12 +39,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
         });
         return;
     }
-    ui.add_space(6.0);
-    let greeting = crate::util::greeting(app.locale);
-    theme::text(ui, greeting.as_ref(), theme::bold(30.0), palette.text);
-    ui.add_space(12.0);
-    quick_access(app, ui);
-    ui.add_space(16.0);
+    super::inge::tablero(app, ui);
 
     if app.settings.home.made_for_you.visible {
         made_for_you(app, ui);
@@ -52,7 +47,6 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
     }
     new_releases(app, ui);
     recently_played(app, ui);
-    podcasts(app, ui);
     top_artists(app, ui);
     top_tracks(app, ui);
     if app.settings.home.recommendations.visible {

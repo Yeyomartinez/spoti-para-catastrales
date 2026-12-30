@@ -260,6 +260,8 @@ objc2-foundation = { version = "0.3", default-features = false, features = ["std
 
 [target.'cfg(windows)'.dependencies]
 windows-native-keyring-store = { version = "1.1", default-features = false }
+# La ubicación para las curvas de nivel (src/ui/lugar.rs).
+windows = { version = "0.62", features = ["Devices_Geolocation", "Foundation"] }
 # Message loops, the taskbar thumbnail buttons and window styles, and DPAPI
 # for the sealed copies of the grants (src/credentials.rs). The job object
 # ends the Soloist child with Spotifast however it exits (src/soloist/owned.rs).

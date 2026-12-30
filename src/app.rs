@@ -5374,11 +5374,9 @@ impl App {
         {
             self.refresh_queue(true);
         }
-        if self.show_lyrics_panel || self.lyrics_fullscreen.is_some() {
-            // Fullscreen shows lyrics without the panel flag when the
-            // queue column is open; a track change must refresh them.
-            self.request_lyrics();
-        }
+        // The creature follows the mood of the words, so they are asked for on
+        // every track even while no lyrics view is open.
+        self.request_lyrics();
     }
 
     /// Asks what friends last played, unless an answer is on the way. The
